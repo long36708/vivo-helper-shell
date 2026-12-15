@@ -354,17 +354,37 @@ if [ "$2" != "1" ]; then
   fi
 fi
 
-# ---------- 2. 降级绕过 (错误92) ----------
+# ---------- 2. 降级绕过 (错误92 + 错误89 overlay prop) ----------
 if [ "$2" = "1" ]; then
   log "降级模式: ro.ota.allow_downgrade=true (需 resetprop, ro 不可直接 setprop)"
   if [ -x "$RESETPROP" ]; then
     "$RESETPROP" ro.ota.allow_downgrade true
     log "  resetprop 已设置: $($RESETPROP ro.ota.allow_downgrade 2>/dev/null)"
+
+    # 错误89 根因(2026-12-13 反汇编 /system/bin/update_engine 定位):
+    #   引擎读 ro.boot.ota_overlay_parts (当前高版本系统设为 "modem:modem,mcf_ota:mcf_ota"),
+    #   按 ':' 切分后把 modem 等当 ota overlay 分区, 去 zip 里找独立包 common/modem。
+    #   跨 Android 大版本降级(17->15)的包里 modem 直接在主 payload, 无独立包 ->
+    #   ex.cc:452 "Failed to find independent package from zip" -> 89。
+    #   清空该 ro prop 令引擎不把任何分区当 overlay, 直接从主 payload 读(包里确实有)。
+    _OVERLAY=$(getprop ro.boot.ota_overlay_parts 2>/dev/null)
+    if [ -n "$_OVERLAY" ]; then
+      "$RESETPROP" ro.boot.ota_overlay_parts ""
+      _OV_NOW=$(getprop ro.boot.ota_overlay_parts 2>/dev/null)
+      if [ -z "$_OV_NOW" ]; then
+        log "  ✅ 已清空 ro.boot.ota_overlay_parts (原=$_OVERLAY), 规避错误89独立包查找"
+      else
+        log "  ⚠ 清空 ro.boot.ota_overlay_parts 失败 (仍=$_OV_NOW), 错误89 可能复现"
+      fi
+    else
+      log "  ro.boot.ota_overlay_parts 本就为空, 无需清空"
+    fi
   else
     # 退路: 直接 setprop (部分 ROM 允许 persist 覆盖)
     setprop ro.ota.allow_downgrade true 2>/dev/null
     setprop persist.ota.allow_downgrade true 2>/dev/null
     log "  ⚠ 未找到 resetprop, 已尝试 setprop (可能无效)"
+    log "  ⚠ 未找到 resetprop, 无法清空 ro.boot.ota_overlay_parts, 错误89 可能复现"
   fi
 fi
 
@@ -566,6 +586,25 @@ if [ "$SPF" = "1" ]; then
   fi
   log "  已追加 5 项 SPF 属性到 headers 并写入当前系统(重启复原)"
 fi
+
+# ---------- 4.6 对齐官方 updater 的额外 headers ----------
+# 官方 getExtraDate/obtainParser 会传 caller_src/post_install:
+#   caller_src=LOCAL   本地包 (PackageType 只有 OTA_FOTA / LOCAL, 本地刷包取 LOCAL)
+#   post_install=true  允许引擎执行包内 postinstall (metadata vpost-install=true)
+# 用 append 语义: 包内 payload_properties 若已声明则保留原值, 不强行覆盖。
+spoof_append_header "caller_src" "LOCAL"
+spoof_append_header "post_install" "true"
+log "  已追加 caller_src=LOCAL / post_install=true (对齐官方 getExtraDate)"
+
+# 错误89(2026-12-13 真机+反汇编定位, 均未生效, 记录备查):
+#   - payload_offset: 官方 UpdateParser 会传, 真机确认传到位但错误点不变 -> 非根因。
+#   - skip-independent-package=true: 反汇编 /system/bin/update_engine 发现引擎在
+#     ex.cc 查此 key, 但查的是 zip 内 payload_properties 的 map, 不是 applyPayload
+#     headers; 传 header 无效 -> 非根因。
+#   真正失败点: ex.cc:452 "Failed to find independent package from zip"。引擎按 ota
+#   overlay 机制硬找 modem 独立包条目, 而此降级包(PD2415 通刷包刷 PD2419, 17->15)
+#   zip 里无 modem 独立条目。包 metadata hardware-device 含 PD2419MA、oem.prop 匹配,
+#   包本身没问题, 是引擎/包的独立包结构在跨大版本降级下不兼容。
 
 if [ "$POWERWASH" = "1" ]; then
   log "恢复出厂(POWERWASH): 将在 OTA 应用完成后触发 factory reset (⚠ 会清空用户数据!)"
