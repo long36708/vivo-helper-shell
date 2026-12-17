@@ -12,6 +12,9 @@ open class RunnableNode(currentConfigXml: String) : ClickableNode(currentConfigX
     var interruptable: Boolean = true
     // 是否在执行完以后重载整个界面
     var reloadPage: Boolean = false
+    // 点击『退出』(会终止脚本)时是否需要二次确认。适用于后台异步执行、
+    // 退出即丢失日志界面的长耗时任务(如 OTA 强制安装)。默认关闭。
+    var exitConfirm: Boolean = false
     // 执行完之后要刷新的功能区域 (id)
     var updateBlocks: Array<String>? = null
     // 执行完成后是否自动关闭页面

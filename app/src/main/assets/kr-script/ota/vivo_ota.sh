@@ -157,6 +157,9 @@ _cleanup_on_exit() {
   _release_install_lock
 }
 trap '_cleanup_on_exit' EXIT
+# 被『退出』(SIGHUP)/TERM/INT 终止时也走 EXIT 清理: 仅 trap EXIT 时默认信号终止
+# 不会执行 EXIT trap -> patched update_engine 不还原、安装锁不释放、ota89 包装器不清理。
+trap 'exit 1' HUP TERM INT
 
 # 记录安装开始时间(用于小结耗时统计)。用 date +%s 取 Unix 秒(原生 sh 无 $SECONDS 保证,
 # 且脚本可能被 source 进其他 shell, 自管时间戳更可靠)。
@@ -324,7 +327,7 @@ CUR_DEVICE=$(getprop ro.product.device 2>/dev/null)
 # P2-11: 原 `grep -qw "$CUR_DEVICE"` 把设备串当正则(-w 的边界由正则引擎判), 设备名含
 # `.`/`+` 等元字符时会误配。改为固定串匹配: 用逗号分隔后 grep -qF 精确匹配整段。
 if [ -n "$HW_DEVICE" ] && [ -n "$CUR_DEVICE" ]; then
-  case ",$(printf '%s' "$HW_DEVICE" | tr ' ' ',')," in
+  case ",$(printf '%s' "$HW_DEVICE" | tr ' |' ',,')," in
     *",$CUR_DEVICE,"*) : ;;
     *) log "⚠ hardware-device($HW_DEVICE) 不含当前($CUR_DEVICE), 跨机型风险" ;;
   esac
@@ -1370,13 +1373,12 @@ restore_system_certs() {
 
 # ---------- 6.9 安装前提示 (每次强制安装都提示, 与 XML 顶部 desc 内容一致) ----------
 # 为什么必须提示"请勿退出":
-#   kr-script 日志界面上的『退出』按钮会真杀脚本(forceStop -> kill -s 1 `pgrep -f kr_<uuid>`),
+#   kr-script 日志界面上的『退出』按钮会真杀脚本(forceStop -> 递归 kill -s 1 整个进程树),
 #   脚本一死, 后面的切槽 / 刷 LK / 安装小结全都不会执行; 此时若重启, update_engine 会
 #   Removing all update state 把刚写入的目标槽回滚清空(update-result 变 1) —— 等于白刷。
-#   『隐藏』按钮只收起界面、不杀进程, 安装继续; 故提示必须把两者区别讲清楚。
-log "⚠ 安装进行中, 视包大小可能耗时数分钟到约 30 分钟(等待上限 1800s), 请勿退出安装界面"
-log "  点『退出』= 终止本脚本 -> 切槽 / 刷 LK / 小结都不会执行, 重启时引擎会回滚清空刚写入的槽"
-log "  点『隐藏』= 仅收起界面, 脚本与安装继续 (之后可用『查看安装进度』回看)"
+#   日志界面已去掉『隐藏』按钮, 安装期间强制前台展示日志。
+log "⚠ 安装进行中, 视包大小可能耗时数分钟到约 60 分钟(等待上限 3600s), 请保持本界面在前台"
+log "  界面无隐藏按钮; 点『退出』= 终止本脚本 -> 切槽 / 刷 LK / 小结都不会执行, 重启时引擎会回滚清空刚写入的槽"
 
 # 安装前预置 ota89 包装器(防御性兜底, 非守护), 再真正执行安装
 ota89_install_wrapper

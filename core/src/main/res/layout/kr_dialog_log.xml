@@ -14,10 +14,8 @@
         android:layout_marginStart="18dp"
         android:layout_marginTop="8dp"
         android:padding="0dp"
-        app:layout_constraintBottom_toTopOf="@+id/desc"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.5" />
+        app:layout_constraintTop_toTopOf="parent" />
 
 
     <TextView
@@ -28,24 +26,8 @@
         android:layout_marginStart="18dp"
         android:layout_marginBottom="8dp"
         android:padding="0dp"
-        app:layout_constraintBottom_toTopOf="@+id/action_progress"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/title"
-        app:layout_constraintVertical_bias="0.5" />
-
-    <ImageButton
-        android:id="@+id/btn_hide"
-        style="@style/Widget.AppCompat.ActionButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="16dp"
-        android:contentDescription="@null"
-        android:scaleType="centerInside"
-        android:src="@drawable/baseline_keyboard_arrow_down_24"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:tint="?colorOnSurface" />
+        app:layout_constraintTop_toBottomOf="@+id/title" />
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/action_progress"
@@ -56,7 +38,7 @@
         android:indeterminate="true"
         android:max="100"
         android:progress="0"
-        app:layout_constraintTop_toBottomOf="@+id/btn_hide" />
+        app:layout_constraintTop_toBottomOf="@+id/desc" />
 
     <ScrollView
         android:layout_width="match_parent"

@@ -85,9 +85,8 @@ fi
 echo "已尝试取消并重启 update_engine。可用『查看安装进度』确认状态。"
 
 # -------- 安装锁状态提示 (与 vivo_ota.sh 的 mkdir 单例锁对应) --------
-# 本脚本**不**清这个锁, 这是有意的: 发起安装的 vivo_ota.sh 可能仍在运行(用户在安装日志
-# 界面按的是『隐藏』而非『退出』, 进程不会结束), 此时清锁会让下一次安装与之并发, 进而
-# 互相 pkill update_engine 打断正在进行的写入(2026-09-21 复盘的假失败)。
+# 本脚本**不**清这个锁, 这是有意的: 发起安装的 vivo_ota.sh 可能仍在运行, 此时清锁
+# 会让下一次安装与之并发, 进而互相 pkill update_engine 打断正在进行的写入(2026-09-21 复盘的假失败)。
 # 这里只报告锁的持有情况, 让用户知道下一步安装会不会被拦、以及如何自救。
 # 锁路径常量 INSTALL_LOCK_DIR / INSTALL_LOCK_PID 已在 ota_common.sh 定义 (P2-10)。
 if [ -d "$INSTALL_LOCK_DIR" ]; then
@@ -95,7 +94,7 @@ if [ -d "$INSTALL_LOCK_DIR" ]; then
   echo ""
   if [ -n "$LOCK_PID" ] && kill -0 "$LOCK_PID" 2>/dev/null; then
     echo "ℹ 安装脚本实例 (pid=$LOCK_PID) 仍在运行: 它退出后会自动释放安装锁。"
-    echo "   若安装日志界面还开着, 请按『退出』结束它 (按『隐藏』不会结束), 之后即可重新安装。"
+    echo "   若安装日志界面还开着, 请按『退出』结束它, 之后即可重新安装。"
   else
     echo "ℹ 检测到残留安装锁 (pid=${LOCK_PID:-未知} 已失效): 下次安装会自动接管, 无需处理"
     echo "   (若仍被拦住, 可删除 $INSTALL_LOCK_DIR 后重试)。"

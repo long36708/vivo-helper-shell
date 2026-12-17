@@ -68,7 +68,7 @@
 - [ ] 所有 `sh $START_DIR/...` 路径是否已加双引号？
 - [ ] 脚本 `<resource>` 是否在 `<nav>` 顶层或对应 `<page>` 内声明？
 - [ ] 所有 `tel:` 暗码是否用 `urllib.parse.unquote` 解码核对过（解码结果必须等于原暗码，逐字符）？
-- [ ] 长耗时脚本的执行前提示是否写在 `desc`（`warning` 在有 `<param>` 的 action 上不生效）？是否区分了『退出』（杀脚本）与『隐藏』（不杀）？
+- [ ] 长耗时脚本的执行前提示是否写在 `desc`（`warning` 在有 `<param>` 的 action 上不生效）？是否说明当前仅剩『退出』（会杀脚本、无隐藏，需保持前台）？长耗时/后台脚本是否加了 `exit-confirm="true"`（运行中点『退出』先弹二次确认，防误触丢日志）？
 - [ ] 新增日志行是否避开"成功/完成"等词（否则警告行会被 `paint_line` 染成绿色）？
 
 ### 暗码 link 必须用 ACTION_DIAL（2026-11-25 真机定位）
@@ -106,15 +106,18 @@ for title, d in re.findall(r'<page title="([^"]+)".*?link="([^"]+)"', t):
     print(f'{"OK" if got == "tel:"+expect else "MISMATCH"}  {expect} => {got}')
 ```
 
-### 执行界面：『退出』会杀脚本，『隐藏』不会（DialogLogFragment）
+### 执行界面：只有『退出』，没有『隐藏』(强制前台, DialogLogFragment)
 
 长耗时脚本（OTA 安装等）必须知道用户在日志界面上能做什么：
 
 - `DialogLogFragment` 的 `isCancelable = false`（`ActionListFragment.kt` 里设置），**返回键关不掉**界面。
-- **『退出』按钮 = 真杀脚本**：`btnExit` 先跑 `forceStopRunnable` 再关界面，`ShellExecutor.killProcess` 执行 `kill -s 1 \`pgrep -f kr_<uuid>\``（`core/.../executor/ShellExecutor.kt:21-52`）。脚本一死，它后面的步骤（切槽 / 刷 LK / 打印小结）**全部不会执行** —— 对 OTA 而言就是"包写进去了但没人切槽，重启被回滚清空"。
-- **『隐藏』按钮 = 只关界面**：`btnHide` 只 `closeView()`，进程继续跑，可用『查看安装进度』之类入口回看。
-- `interruptable="false"`（或 `interruptible="false"`）可同时隐藏这两个按钮，但**用户也失去了唯一的中止手段**，长耗时任务慎用。
-- 结论：提示文案必须把『退出』和『隐藏』**分开写**，不能笼统说"请勿退出界面"。
+- **已去掉『隐藏』按钮**（`btn_hide` 从 `kr_dialog_log.xml` 删除）：后台运行时用户看不到日志，不如强制保持前台。界面只保留『复制输出』和『退出』。
+- **『退出』按钮 = 真杀脚本**：`btnExit` 先跑 `forceStopRunnable` 再关界面，`ShellExecutor.killProcess` 递归收集带 `kr_<uuid>` 的 executor.sh 包装壳及其**全部后代进程**后 `kill -s 1`（`core/.../executor/ShellExecutor.kt`）。
+
+  **踩坑（2026-12-17 实机日志）**：旧实现只 `kill -s 1 $(pgrep -f kr_<uuid>)`，而 action 的 `<set>` 是 `sh "$START_DIR/..."` 起的**子进程**（如 `sh vivo_ota.sh`），argv 不含 tag 匹配不到 → 点『退出』只杀掉 executor.sh 包装壳（界面显示"脚本运行结束"），真正的脚本成孤儿继续在后台把安装跑完，且 EXIT 清理不执行。现 `killProcess` 递归收集后代一并发信号；`vivo_ota.sh` 另加 `trap 'exit 1' HUP TERM INT` 确保信号终止也走 EXIT 清理（还原 patched update_engine / 释放安装锁）。
+- `interruptable="false"`（或 `interruptible="false"`）隐藏唯一的『退出』按钮，**用户失去中止手段且界面永远关不掉**，慎用。
+- 结论：安装期间强制前台，提示文案写"保持本界面在前台/请勿退出"，并说明『退出』会终止脚本。
+- **运行中点『退出』加二次确认**：给 action 配 `exit-confirm="true"`（`RunnableNode.exitConfirm`，`PageConfigReader.readRunnableNode` 解析），`DialogLogFragment` 在 `running && exitConfirm` 时先弹确认再杀脚本。OTA『开始强制安装』已启用。只在脚本运行期间弹；脚本已结束时点退出不弹。
 
 ### `warning` 属性在有参数的 action 上不生效，执行前提示要写在 `desc`
 

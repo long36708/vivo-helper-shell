@@ -596,6 +596,9 @@ class PageConfigReader {
             }
         }
         parser.attr("shell")?.let { base.shell = it }
+        parser.attrAny("exit-confirm", "exitConfirm")?.let {
+            base.exitConfirm = isTruthy(it, "exit-confirm", "exitConfirm")
+        }
         parser.attrAny("bg-task", "background-task", "async-task")?.let {
             if (isTruthy(it, "async-task", "async", "bg-task", "background", "background-task")) {
                 base.shell = RunnableNode.shellModeBgTask

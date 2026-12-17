@@ -43,10 +43,6 @@ class DialogLogFragment : DialogFragment() {
             return binding.root
         }
 
-        if (info.reloadPage) {
-            binding.btnHide.visibility = View.GONE
-        }
-
         val shellHandler = openExecutor(info)
         val hostActivity = activity
         if (hostActivity != null) {
@@ -70,14 +66,27 @@ class DialogLogFragment : DialogFragment() {
     private fun openExecutor(nodeInfo: RunnableNode): ShellHandlerBase {
         var forceStopRunnable: Runnable? = null
 
-        binding.btnHide.setOnClickListener {
-            closeView()
-        }
         binding.btnExit.setOnClickListener {
-            if (running) {
-                forceStopRunnable?.run()
+            fun doExit() {
+                if (running) {
+                    forceStopRunnable?.run()
+                }
+                closeView()
             }
-            closeView()
+
+            // 长耗时后台任务(如 OTA 强制安装): 脚本仍在运行时『退出』会终止脚本并
+            // 关闭日志界面, 用户容易误触导致既看不到日志、后台引擎又可能仍在写入。
+            // 界面已不提供『隐藏』, 运行期间强制保持前台; 这里做二次确认防误触。
+            if (running && nodeInfo.exitConfirm) {
+                DialogHelper.openConfirmAlert(
+                    requireContext(),
+                    getString(R.string.kr_exit_confirm_title),
+                    getString(R.string.kr_exit_confirm_msg),
+                    Runnable { doExit() }
+                )
+            } else {
+                doExit()
+            }
         }
 
         binding.btnCopy.setOnClickListener {
@@ -91,13 +100,8 @@ class DialogLogFragment : DialogFragment() {
             }
         }
 
-        if (nodeInfo.interruptable) {
-            binding.btnHide.visibility = View.VISIBLE
-            binding.btnExit.visibility = View.VISIBLE
-        } else {
-            binding.btnHide.visibility = View.GONE
-            binding.btnExit.visibility = View.GONE
-        }
+        binding.btnExit.visibility =
+            if (nodeInfo.interruptable) View.VISIBLE else View.GONE
 
         if (nodeInfo.title.isNotEmpty()) {
             binding.title.text = nodeInfo.title

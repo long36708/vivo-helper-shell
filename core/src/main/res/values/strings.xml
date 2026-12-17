@@ -4,7 +4,6 @@
     <string name="btn_cancel">取消</string>
     <string name="btn_skip">跳过</string>
     <string name="btn_exit">退出</string>
-    <string name="btn_hide">隐藏</string>
     <string name="btn_execute">执行</string>
     <string name="onloading">正在加载数据…</string>
     <string name="kr_shell_completed">脚本运行结束</string>
@@ -31,6 +30,9 @@
     <string name="kr_color_picker">请选择颜色</string>
     <string name="kr_invalid_color">输入的色值无效，仅支持类似 #ff88aa00 的格式</string>
 
+
+    <string name="kr_exit_confirm_title">确认强制退出？</string>
+    <string name="kr_exit_confirm_msg">『退出』会终止当前正在运行的脚本并关闭日志界面；后台引擎可能仍在写入，之后将无法在此界面看到实时日志。安装期间请保持本界面在前台（界面已不提供后台隐藏）。确定仍要强制退出吗？</string>
 
     <string name="kr_shortcut_create_fail">快捷方式创建失败</string>
     <string name="kr_shortcut_create_success">已发送创建快捷方式申请</string>
